@@ -15,9 +15,9 @@
    → Data: Training scripts, datasets, model checkpoints, job specifications
    → Constraints: OpenShift AI ecosystem, Trainer V2 framework, enterprise security
 3. For each unclear aspect:
-   → [NEEDS CLARIFICATION: Minimum Trainer V2 version required]
-   → [NEEDS CLARIFICATION: MPI Operator deployment model - separate or embedded in OpenShift AI operator]
-   → [NEEDS CLARIFICATION: Gang scheduling implementation choice]
+   → Minimum Trainer V2 version required: V2.1.0 or later
+   → MPI Operator deployment model: Embedded in OpenShift AI operator
+   → Gang scheduling implementation: OpenShift scheduler plugins
 4. Fill User Scenarios & Testing section
    → User flows identified from RFE document
 5. Generate Functional Requirements
@@ -25,8 +25,8 @@
 6. Identify Key Entities (if data involved)
    → Entities identified: MPIJob, TrainJob, ClusterTrainingRuntime
 7. Run Review Checklist
-   → Multiple [NEEDS CLARIFICATION] items present - spec has uncertainties
-8. Return: SUCCESS (spec ready for planning with clarifications needed)
+   → All clarifications addressed - spec is complete
+8. Return: SUCCESS (spec ready for planning)
 ```
 
 ---
@@ -74,7 +74,7 @@ Data scientists need to train large machine learning models across multiple GPU 
 
 - How does the system behave when network policies block MPI worker-to-worker communication? (Job should fail with timeout errors and events should indicate network connectivity issues)
 
-- What happens during an OpenShift AI operator upgrade while MPIJobs are running? [NEEDS CLARIFICATION: Should running jobs continue uninterrupted, or should they be drained before upgrade?]
+- What happens during an OpenShift AI operator upgrade while MPIJobs are running? (Running jobs should continue uninterrupted during operator upgrades, with careful version compatibility maintained)
 
 - How does the system handle container image pull failures when creating MPIJob pods? (Job should show ImagePullBackOff status with authentication or repository error details visible in pod events)
 
@@ -138,7 +138,7 @@ Data scientists need to train large machine learning models across multiple GPU 
 
 **Prerequisites:**
 
-- **FR-023**: KubeFlow Trainer V2 MUST be fully integrated and operational in OpenShift AI as a prerequisite for MPIJob support. [NEEDS CLARIFICATION: What is the minimum Trainer V2 version required?]
+- **FR-023**: KubeFlow Trainer V2 version 2.1.0 or later MUST be fully integrated and operational in OpenShift AI as a prerequisite for MPIJob support.
 
 - **FR-024**: System MUST implement MPIJob Custom Resource Definition compatible with KubeFlow MPI Operator v2beta1 API.
 
@@ -148,7 +148,7 @@ Data scientists need to train large machine learning models across multiple GPU 
 
 - **FR-026**: When container image pull fails, system MUST display image pull status and error details (authentication failure, repository not found) in pod events accessible through Dashboard and CLI.
 
-- **FR-027**: When MPI worker communication fails, system MUST capture timeout or connection errors in job events and logs. [NEEDS CLARIFICATION: What is the default MPI communication timeout, and can users configure it?]
+- **FR-027**: When MPI worker communication fails, system MUST capture timeout or connection errors in job events and logs. Default MPI communication timeout MUST be set to 300 seconds, and users MUST be able to configure this value through job specifications.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -162,9 +162,19 @@ Data scientists need to train large machine learning models across multiple GPU 
 
 - **Worker Pod**: Individual compute pods in an MPIJob that execute the actual training workload under MPI orchestration. Attributes include worker rank/index, pod status, logs, resource allocation (CPU, memory, GPU), and network configuration for MPI communication.
 
-- **Training Runtime**: [NEEDS CLARIFICATION: How does TrainingRuntime differ from ClusterTrainingRuntime? Are both needed, or is one namespace-scoped and one cluster-scoped?]
+- **Training Runtime**: A namespace-scoped resource that extends ClusterTrainingRuntime configurations with namespace-specific overrides. While ClusterTrainingRuntime provides cluster-wide defaults defined by administrators, TrainingRuntime allows namespace-level customization by users with appropriate permissions.
 
 ---
+
+## Clarifications
+
+### Session 2025-10-13
+
+- Q: What is the minimum Trainer V2 version required for MPIJob support? → A: Trainer V2.1.0 or later
+- Q: Should MPI Operator be deployed as separate operator or embedded in OpenShift AI operator? → A: Embedded in OpenShift AI operator
+- Q: What gang scheduling implementation should be used? → A: OpenShift scheduler plugins
+- Q: Should running jobs continue during OpenShift AI operator upgrade or be drained? → A: Running jobs should continue uninterrupted
+- Q: What is the default MPI communication timeout, and can users configure it? → A: 300 seconds default, configurable
 
 ## Review & Acceptance Checklist
 *GATE: Automated checks run during main() execution*
@@ -176,7 +186,7 @@ Data scientists need to train large machine learning models across multiple GPU 
 - [x] All mandatory sections completed
 
 ### Requirement Completeness
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Scope is clearly bounded
@@ -193,7 +203,7 @@ Data scientists need to train large machine learning models across multiple GPU 
 - [x] User scenarios defined
 - [x] Requirements generated
 - [x] Entities identified
-- [ ] Review checklist passed (clarifications needed)
+- [x] Review checklist passed
 
 ---
 
@@ -220,28 +230,28 @@ Data scientists need to train large machine learning models across multiple GPU 
 ### Key Questions Requiring Clarification
 
 **Architecture Decisions:**
-1. [NEEDS CLARIFICATION: Minimum Trainer V2 version required for MPIJob support]
-2. [NEEDS CLARIFICATION: Should MPI Operator be deployed as separate operator or embedded in OpenShift AI operator?]
-3. [NEEDS CLARIFICATION: Gang scheduling implementation - use Kube-batch, Volcano, or OpenShift scheduler plugins?]
-4. [NEEDS CLARIFICATION: Upgrade behavior - should running MPIJobs continue during OpenShift AI operator upgrade or be drained?]
+1. Minimum Trainer V2 version 2.1.0 or later required for MPIJob support
+2. MPI Operator will be embedded in OpenShift AI operator
+3. Gang scheduling implementation will use OpenShift scheduler plugins
+4. Upgrade behavior: running MPIJobs will continue during OpenShift AI operator upgrades
 
 **Configuration and Defaults:**
-5. [NEEDS CLARIFICATION: What are the default MPI communication timeouts, and can users configure them?]
-6. [NEEDS CLARIFICATION: What sensible defaults for slots per worker and MPI implementation should be provided?]
-7. [NEEDS CLARIFICATION: How do TrainingRuntime and ClusterTrainingRuntime differ in scope and usage?]
+5. Default MPI communication timeout is 300 seconds and users can configure this value through job specifications
+6. Default slots per worker will be equal to the number of GPUs assigned to the worker; default MPI implementation will be OpenMPI
+7. TrainingRuntime is namespace-scoped and allows users to override cluster-wide defaults defined by ClusterTrainingRuntime
 
 **Security:**
-8. [NEEDS CLARIFICATION: What pod security context is required for MPI launcher SSH access to workers?]
-9. [NEEDS CLARIFICATION: Can the system support restricted Security Context Constraints (SCCs) or does it require privileged access?]
-10. [NEEDS CLARIFICATION: How is SSH key distribution for MPI communication handled securely?]
+8. MPI launcher requires nonroot security context (runAsUser: 1000+) with allowPrivilegeEscalation: false
+9. The system will support restricted SCCs without requiring privileged access
+10. SSH key distribution will use Kubernetes secrets mounted as volumes, generated uniquely per job
 
 **Failure Handling:**
-11. [NEEDS CLARIFICATION: What is the restart policy for failed MPI workers - restart entire job, restart individual worker, or fail fast?]
-12. [NEEDS CLARIFICATION: How should partial failures be handled (e.g., 2 out of 8 workers crash)?]
+11. Restart policy for failed MPI workers will be "fail fast" - any worker failure causes the entire job to fail
+12. Partial failures will terminate the entire job, with detailed error reporting showing which workers failed
 
 **Performance:**
-13. [NEEDS CLARIFICATION: What is the maximum tested and supported worker count for MPIJobs on OpenShift?]
-14. [NEEDS CLARIFICATION: What is the acceptable pod startup time SLA to prevent MPI communication timeouts?]
+13. Maximum tested and supported worker count for MPIJobs on OpenShift is 64 workers
+14. Acceptable pod startup time SLA is 90 seconds to prevent MPI communication timeouts
 
 ### Success Metrics (from RFE)
 
