@@ -1,0 +1,441 @@
+openapi: 3.0.0
+info:
+  title: MPIJob API
+  description: Kubernetes Custom Resource API for MPIJob v2beta1
+  version: v2beta1
+
+paths:
+  /apis/trainer.kubeflow.org/v2beta1/namespaces/{namespace}/mpijobs:
+    get:
+      summary: List MPIJobs in namespace
+      operationId: listMPIJobs
+      parameters:
+        - name: namespace
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: labelSelector
+          in: query
+          schema:
+            type: string
+          description: Label selector for filtering
+        - name: fieldSelector
+          in: query
+          schema:
+            type: string
+          description: Field selector for filtering
+      responses:
+        '200':
+          description: List of MPIJobs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MPIJobList'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+
+    post:
+      summary: Create MPIJob
+      operationId: createMPIJob
+      parameters:
+        - name: namespace
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MPIJob'
+      responses:
+        '201':
+          description: MPIJob created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MPIJob'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden (quota exceeded or insufficient permissions)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+        '409':
+          description: Conflict (job already exists)
+
+  /apis/trainer.kubeflow.org/v2beta1/namespaces/{namespace}/mpijobs/{name}:
+    get:
+      summary: Get MPIJob by name
+      operationId: getMPIJob
+      parameters:
+        - name: namespace
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: MPIJob details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MPIJob'
+        '404':
+          description: MPIJob not found
+
+    delete:
+      summary: Delete MPIJob
+      operationId: deleteMPIJob
+      parameters:
+        - name: namespace
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: MPIJob deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+        '404':
+          description: MPIJob not found
+
+    patch:
+      summary: Patch MPIJob
+      operationId: patchMPIJob
+      parameters:
+        - name: namespace
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json-patch+json:
+            schema:
+              type: object
+          application/merge-patch+json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: MPIJob patched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MPIJob'
+
+  /apis/trainer.kubeflow.org/v2beta1/namespaces/{namespace}/mpijobs/{name}/status:
+    get:
+      summary: Get MPIJob status
+      operationId: getMPIJobStatus
+      parameters:
+        - name: namespace
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: MPIJob status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MPIJob'
+
+    patch:
+      summary: Update MPIJob status (controller only)
+      operationId: patchMPIJobStatus
+      parameters:
+        - name: namespace
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json-patch+json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Status updated
+
+components:
+  schemas:
+    MPIJob:
+      type: object
+      required:
+        - apiVersion
+        - kind
+        - metadata
+        - spec
+      properties:
+        apiVersion:
+          type: string
+          enum: [trainer.kubeflow.org/v2beta1]
+        kind:
+          type: string
+          enum: [MPIJob]
+        metadata:
+          $ref: '#/components/schemas/ObjectMeta'
+        spec:
+          $ref: '#/components/schemas/MPIJobSpec'
+        status:
+          $ref: '#/components/schemas/MPIJobStatus'
+
+    MPIJobList:
+      type: object
+      required:
+        - apiVersion
+        - kind
+        - items
+      properties:
+        apiVersion:
+          type: string
+        kind:
+          type: string
+        metadata:
+          $ref: '#/components/schemas/ListMeta'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MPIJob'
+
+    MPIJobSpec:
+      type: object
+      required:
+        - mpiReplicaSpecs
+      properties:
+        slotsPerWorker:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Number of slots per worker (default = GPU count or 1)
+        mpiImplementation:
+          type: string
+          enum: [OpenMPI, IntelMPI, MPICH]
+          default: OpenMPI
+        mpiReplicaSpecs:
+          type: object
+          required:
+            - Launcher
+            - Worker
+          properties:
+            Launcher:
+              $ref: '#/components/schemas/ReplicaSpec'
+            Worker:
+              $ref: '#/components/schemas/ReplicaSpec'
+        runtimeRef:
+          $ref: '#/components/schemas/RuntimeRef'
+        runPolicy:
+          $ref: '#/components/schemas/RunPolicy'
+
+    ReplicaSpec:
+      type: object
+      required:
+        - template
+      properties:
+        replicas:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Number of replicas (must be 1 for Launcher)
+        template:
+          type: object
+          description: Pod template spec (Kubernetes PodTemplateSpec)
+        restartPolicy:
+          type: string
+          enum: [Never, OnFailure, Always]
+          default: Never
+
+    RunPolicy:
+      type: object
+      properties:
+        cleanPodPolicy:
+          type: string
+          enum: [None, Running, All]
+          default: None
+        ttlSecondsAfterFinished:
+          type: integer
+          format: int32
+          minimum: 0
+          description: TTL for job cleanup after completion
+        mpiCommunicationTimeout:
+          type: integer
+          format: int32
+          minimum: 1
+          default: 300
+          description: MPI communication timeout in seconds
+        activeDeadlineSeconds:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Maximum job runtime in seconds
+
+    RuntimeRef:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [ClusterTrainingRuntime, TrainingRuntime]
+          default: ClusterTrainingRuntime
+
+    MPIJobStatus:
+      type: object
+      properties:
+        phase:
+          type: string
+          enum: [Pending, Running, Succeeded, Failed]
+        conditions:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobCondition'
+        replicaStatuses:
+          type: object
+          properties:
+            Launcher:
+              $ref: '#/components/schemas/ReplicaStatus'
+            Worker:
+              $ref: '#/components/schemas/ReplicaStatus'
+        startTime:
+          type: string
+          format: date-time
+        completionTime:
+          type: string
+          format: date-time
+        lastReconcileTime:
+          type: string
+          format: date-time
+        failureReason:
+          type: string
+          description: Short reason for failure (if Phase=Failed)
+        failureMessage:
+          type: string
+          description: Detailed failure message
+
+    JobCondition:
+      type: object
+      required:
+        - type
+        - status
+      properties:
+        type:
+          type: string
+          enum: [Created, Running, Succeeded, Failed]
+        status:
+          type: string
+          enum: [True, False, Unknown]
+        lastUpdateTime:
+          type: string
+          format: date-time
+        lastTransitionTime:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        message:
+          type: string
+
+    ReplicaStatus:
+      type: object
+      properties:
+        active:
+          type: integer
+          format: int32
+          description: Number of active pods
+        succeeded:
+          type: integer
+          format: int32
+          description: Number of succeeded pods
+        failed:
+          type: integer
+          format: int32
+          description: Number of failed pods
+        podNames:
+          type: array
+          items:
+            type: string
+          description: Names of pods for this replica type
+
+    ObjectMeta:
+      type: object
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        annotations:
+          type: object
+          additionalProperties:
+            type: string
+
+    ListMeta:
+      type: object
+      properties:
+        resourceVersion:
+          type: string
+        continue:
+          type: string
+
+    Status:
+      type: object
+      properties:
+        status:
+          type: string
+        message:
+          type: string
+        reason:
+          type: string
+        code:
+          type: integer
